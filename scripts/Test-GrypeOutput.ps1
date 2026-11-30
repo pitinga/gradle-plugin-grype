@@ -33,7 +33,7 @@ $report = Get-Content (Join-Path $Fixture 'build/reports/multi.json') -Raw | Con
 if (-not ($report.matches | Where-Object { $_.artifact.name -eq 'lodash' })) { throw 'Native multi-output JSON lost expected match' }
 $sarif = Get-Content (Join-Path $Fixture 'build/reports/multi.sarif') -Raw | ConvertFrom-Json
 if ($sarif.version -ne '2.1.0' -or -not $sarif.runs) { throw 'Invalid SARIF report structure' }
-$expectedIds = @($report.matches | Where-Object { $_.artifact.name -eq 'lodash' } | ForEach-Object { $_.vulnerability.id })
+$expectedIds = @($report.matches | Where-Object { $_.artifact.name -eq 'lodash' } | ForEach-Object { "$($_.vulnerability.id)-$($_.artifact.name)" })
 $sarifIds = @($sarif.runs | ForEach-Object { $_.results } | ForEach-Object { $_.ruleId })
 if (-not ($expectedIds | Where-Object { $_ -in $sarifIds })) { throw 'SARIF does not retain the expected vulnerability' }
 $json = Invoke-Scan @('-Pgrype.output=json') $false

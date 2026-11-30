@@ -1,11 +1,11 @@
 # Gradle Grype Plugin
 
-Initial 0.1.0-SNAPSHOT, not yet published. Based on gradle-plugin-trivy for architecture, installation and CI; the Grype CLI is the source of truth for flags. Native kebab-case names are converted mechanically to camelCase for Gradle, without semantic aliases.
+Initial stable version 0.1.0. Based on gradle-plugin-trivy for architecture, installation and CI; the Grype CLI is the source of truth for flags. Native kebab-case names are converted mechanically to camelCase for Gradle, without semantic aliases.
 
 ```groovy
 plugins {
     id 'java'
-    id 'io.github.pitinga.grype' version '0.1.0-SNAPSHOT'
+    id 'io.github.pitinga.grype' version '0.1.0'
 }
 grype {
     grypeVersion = 'latest'
@@ -85,4 +85,4 @@ Reference: https://oss.anchore.com/docs/reference/grype/cli/ (documented 0.119.0
 
 See [local test configuration](docs/LOCAL-TEST.md) for every scan setting and independent database command examples. The CI also checks the actual executable's help and command-specific parser acceptance for flag drift, with an invalid-flag negative control.
 
-Build locally: gradle clean test validatePlugins publishToMavenLocal. Installation verifies SHA-256 and caches in Gradle user home/grype, falling back to project .gradle/grype on permission errors. Native Grype exit codes are preserved as Gradle failures (including 2). Standalone Syft generation is not included. Publication requires stable version and validated CI.
+Build locally: gradle clean test validatePlugins publishToMavenLocal. Installation verifies SHA-256 and caches in Gradle user home/grype, falling back to project .gradle/grype on permission errors. Native Grype exit codes are preserved as Gradle failures (including 2). Standalone Syft generation and piping JSON into the explain subcommand are not included. The GitHub release and Gradle Plugin Portal publication are independent; use includeBuild or Maven Local until the version is available on the Portal. Publication requires stable version and validated CI.

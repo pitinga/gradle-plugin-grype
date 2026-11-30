@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.1.0-SNAPSHOT)
+## 0.1.0
 
 - Initial verified installation, native CLI invocation, Gradle TestKit and CI.
 - Direct camelCase Gradle DSL properties for native Grype flags, repeated values, native subcommands and positional arguments; no options map or semantic aliases.
@@ -10,3 +10,4 @@
 - Flatten the public provisioning DSL to grypeVersion, autoInstall and preferInstalled; preserve the native version flag and defaults.
 
 - Spool stdout/stderr separately for ordered console output; remove ANSI from diagnostics, indent single JSON console output, confirm native report destinations and test real CLI output on Windows/Linux.
+- Validate real multi-output SARIF and JSON; explicitly return success from the output lab only after every assertion passes.

@@ -68,4 +68,6 @@ jobs:
         if: always()
         with:
           name: grype-reports-${{ matrix.os }}
-          path: smoke/build/reports/*.json
+          path: |
+            smoke/build/reports/*.json
+            smoke/build/reports/*.sarif

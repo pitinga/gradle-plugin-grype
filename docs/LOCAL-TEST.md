@@ -1,6 +1,6 @@
 # Local test configuration
 
-Use a locally published 0.1.0-SNAPSHOT (gradle publishToMavenLocal in the plugin checkout; add mavenLocal() in consumer pluginManagement repositories), or includeBuild pointing at the checkout.
+Use a locally published 0.1.0 (gradle publishToMavenLocal in the plugin checkout; add mavenLocal() in consumer pluginManagement repositories), or includeBuild pointing at the checkout.
 
 ```groovy
 grype {
@@ -103,9 +103,9 @@ Expect native JSON in the file, a Report saved message, and the severity gate fa
 ```groovy
 grype {
     preferInstalled = false
-    output = ['table', 'json=build/reports/grype.json']
+    output = ['table', 'json=build/reports/grype.json', 'sarif=build/reports/grype.sarif']
     failOn = 'high'
 }
 ```
 
-Expect complete table, Report saved message, and the severity gate failure. The report file remains native Grype output.
+Expect complete table, two Report saved messages, and the severity gate failure. The report files remain native Grype output.

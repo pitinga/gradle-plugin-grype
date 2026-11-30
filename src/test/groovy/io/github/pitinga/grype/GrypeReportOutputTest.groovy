@@ -71,6 +71,43 @@ class GrypeReportOutputTest {
     }
 
     @Test
+    void stripsNativeAnsiAndClassifiesElapsedTimeDiagnostics() {
+        String esc = Character.toString((char)27)
+        String raw = '[0013] ERROR ' + esc + '[31mdiscovered vulnerabilities at or above the severity threshold' + esc + '[0m'
+        assertEquals('[0013] ERROR discovered vulnerabilities at or above the severity threshold',GrypeReportOutput.stripAnsi(raw))
+        assertEquals('ERROR',GrypeReportOutput.diagnosticLevel(raw))
+        assertEquals('WARN',GrypeReportOutput.diagnosticLevel('[0000] WARN current database is invalid'))
+        assertEquals('INFO',GrypeReportOutput.diagnosticLevel('[0002] INFO database loaded'))
+        assertEquals('INFO',GrypeReportOutput.diagnosticLevel('[0002] DEBUG cataloging'))
+        assertEquals('INFO',GrypeReportOutput.diagnosticLevel('[0002] TRACE details'))
+        assertEquals('title',GrypeReportOutput.stripAnsi(esc + ']8;;https://example.com' + esc + '\\title' + esc + ']8;;' + esc + '\\'))
+    }
+
+    @Test
+    void resolvesNativeMultipleDestinationsAndDefaultFile() {
+        assertEquals([[format:'table',path:'']],GrypeReportOutput.explicitOutputs([]))
+        assertEquals([[format:'json',path:'build/r.json']],GrypeReportOutput.explicitOutputs(['--output=json','--file=build/r.json']))
+        def outputs = GrypeReportOutput.explicitOutputs(['--output=table=','--output=json=build/a=b.json','--file=build/default.txt'])
+        assertEquals([[format:'table',path:''],[format:'json',path:'build/a=b.json']],outputs)
+        assertEquals('table',GrypeReportOutput.singleConsoleFormat(outputs))
+        assertEquals('',GrypeReportOutput.singleConsoleFormat(GrypeReportOutput.explicitOutputs(['--output=table','--output=json'])))
+        assertEquals(tempDir.resolve('build/a=b.json').toFile().canonicalFile,GrypeReportOutput.reportPath(tempDir.toFile(),'build/a=b.json'))
+    }
+
+    @Test
+    void prettyPrintsOnlyConsoleWithoutChangingJsonValues() {
+        String nativeJson = '{"matches":[{"name":"ação","description":"x\\n{y}","risk":0.54708}],"valid":true}'
+        String formatted = GrypeReportOutput.prettyConsoleJson(nativeJson)
+        assertTrue(formatted.contains('\n'))
+        assertEquals(new JsonSlurper().parseText(nativeJson),new JsonSlurper().parseText(formatted))
+        assertEquals('not JSON',GrypeReportOutput.prettyConsoleJson('not JSON'))
+        File file = tempDir.resolve('native.json').toFile()
+        Files.writeString(file.toPath(),nativeJson)
+        GrypeReportOutput.prettyConsoleJson(Files.readString(file.toPath()))
+        assertEquals(nativeJson,Files.readString(file.toPath()))
+    }
+
+    @Test
     void fileDestinationsDoNotRewriteOrDamageNativeBytes() {
         File root = tempDir.toFile()
         assertNull(GrypeReportOutput.destination(root, ''))

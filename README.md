@@ -34,6 +34,10 @@ Configure options directly with Groovy assignments, not an options map. Strings 
 
 Use `output = ['table', 'json=build/reports/grype.json']` for multiple native outputs. Use `command = ['db','diff']`, `arguments = ['old.db','new.db']` for subcommands with positional arguments. Without target or command, the plugin builds bootJar or jar and scans it as file:. Native --help/--version skip packaging. Native prefixes, output formats and flags are not rewritten.
 
+## Console and report files
+
+The plugin captures stdout and stderr separately, prints native console output before diagnostics, strips terminal escape sequences from plain console text, and routes diagnostics by severity. Explicit single JSON console output is indented (up to 8 MiB); larger or mixed-format output remains unformatted. Native report files are not reformatted or re-encoded. The plugin confirms explicit report destinations after successful scans or severity-gate failures. No terminal encoding changes or new scanner flags are required.
+
 ## Native CLI properties
 
 | Gradle property | Grype long flag |

@@ -61,6 +61,9 @@ jobs:
           $report = Get-Content smoke/build/reports/gate.json -Raw | ConvertFrom-Json
           if (-not ($report.matches | Where-Object { $_.artifact.name -eq 'lodash' })) { throw 'Gate report has no matching fixture' }
           exit 0
+      - name: Output lab - ordered console, native files and policy failures
+        shell: pwsh
+        run: ./scripts/Test-GrypeOutput.ps1 -Fixture smoke
       - uses: actions/upload-artifact@v7
         if: always()
         with:

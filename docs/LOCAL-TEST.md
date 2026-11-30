@@ -64,3 +64,48 @@ grype {
 ```
 
 Other command-specific flags: config -> load; config locations -> all; db diff -> packages, vulns; explain -> id (requires Grype JSON on stdin, not yet exposed as a plugin input). Use command and arguments for positional values. Do not enable all flags in one invocation: the CLI has command-specific and mutually incompatible options.
+
+
+## Eclipse output regression tests
+
+Run each block separately. The examples assume a JAR with a HIGH or CRITICAL match. Keep your existing Isolated Projects setting.
+
+```groovy
+grype {
+    preferInstalled = false
+    output = 'table'
+    failOn = 'high'
+}
+```
+
+Expect complete table before the severity error, no ANSI escape characters, then exit code 2.
+
+```groovy
+grype {
+    preferInstalled = false
+    output = 'json'
+}
+```
+
+Expect indented JSON on the console (up to 8 MiB), not an extra report file.
+
+```groovy
+grype {
+    preferInstalled = false
+    output = 'json'
+    file = 'build/reports/grype.json'
+    failOn = 'high'
+}
+```
+
+Expect native JSON in the file, a Report saved message, and the severity gate failure.
+
+```groovy
+grype {
+    preferInstalled = false
+    output = ['table', 'json=build/reports/grype.json']
+    failOn = 'high'
+}
+```
+
+Expect complete table, Report saved message, and the severity gate failure. The report file remains native Grype output.

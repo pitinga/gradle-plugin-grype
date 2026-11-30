@@ -1,13 +1,15 @@
 package io.github.pitinga.grype
 
 import org.gradle.api.GradleException
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.text.Normalizer
 
 /**
- * The reports themselves always come from Grype (--format table/json).
+ * The reports themselves always come from Grype (--output table/json).
  * Console-safe rendering is a presentation-only operation and never changes
  * a report file or the Grype vulnerability result set.
  */
@@ -17,7 +19,7 @@ class GrypeReportOutput {
     static String checkedFormat(String format) {
         String value = (format ?: '').trim().toLowerCase(Locale.ROOT)
         if (!FORMATS.contains(value)) {
-            throw new GradleException('grype.format must be a native Grype format; received: ' + format)
+            throw new GradleException('grype.output must be a native Grype format; received: ' + format)
         }
         return value
     }
@@ -31,7 +33,7 @@ class GrypeReportOutput {
         if (!path) return null
         // A Grype output plugin is not a local filename.
         if (path.startsWith('plugin=')) {
-            throw new GradleException('grype.outputFile must be a local filename, not a Grype output plugin')
+            throw new GradleException('grype.file must be a local filename, not a Grype output plugin')
         }
         File result = new File(path)
         return result.isAbsolute() ? result : new File(projectDirectory, path)
@@ -124,13 +126,61 @@ class GrypeReportOutput {
      * Unknown stderr remains an error so unexpected failures stay visible.
      */
     static String diagnosticLevel(String line) {
-        String content = (line ?: '').trim()
-        def match = content =~ /(?i)^(?:\d{4}-\d{2}-\d{2}[T ]\S+\s+)?(INFO|DEBUG|WARN|WARNING|ERROR|FATAL)(?:\s|$)/
+        String content = stripAnsi(line).trim()
+        def match = content =~ /(?i)^(?:(?:\d{4}-\d{2}-\d{2}[T ]\S+|\[\d+(?:\.\d+)?\])\s+)?(INFO|DEBUG|TRACE|WARN|WARNING|ERROR|FATAL|PANIC)(?:\s|$)/
         if (!match.find()) return 'ERROR'
         String level = match.group(1).toUpperCase(Locale.ROOT)
-        if (level == 'INFO' || level == 'DEBUG') return 'INFO'
+        if (level in ['INFO','DEBUG','TRACE']) return 'INFO'
         if (level == 'WARN' || level == 'WARNING') return 'WARN'
         return 'ERROR'
+    }
+
+    static String stripAnsi(String text) {
+        // CSI (colors and cursor controls), OSC (hyperlinks/title), single ESC controls.
+        (text ?: '').replaceAll(/\u001B\][^\u0007\u001B]*(?:\u0007|\u001B\\)/, '')
+            .replaceAll(/\u001B\[[0-?]*[ -\/]*[@-~]/, '')
+            .replaceAll(/\u001B[ -\/]*[@-Z\\-_]/, '')
+    }
+
+    /** Mirrors native format=path precedence without modifying the CLI arguments. */
+    static List<Map<String,String>> explicitOutputs(List<String> options) {
+        String defaultFile = options.reverse().find { it.startsWith('--file=') }?.substring(7) ?: ''
+        List<String> outputs = options.findAll { it.startsWith('--output=') }.collect { it.substring(9) }
+        if (!outputs) outputs = ['table']
+        outputs.collect { value ->
+            String item = value.trim()
+            int separator = item.indexOf('=')
+            [format: (separator < 0 ? item : item.substring(0,separator)).toLowerCase(Locale.ROOT),
+             path: separator < 0 ? defaultFile : item.substring(separator+1)]
+        }
+    }
+
+    static File reportPath(File directory, String path) {
+        String expanded = path
+        if (path == '~') expanded = System.getProperty('user.home')
+        else if (path.startsWith('~/') || path.startsWith('~\\')) expanded = new File(System.getProperty('user.home'),path.substring(2)).path
+        File result = new File(expanded)
+        (result.isAbsolute() ? result : new File(directory,expanded)).canonicalFile
+    }
+
+    static String singleConsoleFormat(List<Map<String,String>> outputs) {
+        def console = outputs.findAll { !it.path }
+        console.size() == 1 ? console[0].format : ''
+    }
+
+    static boolean jsonFormat(String format) {
+        format in ['json','cyclonedx-json','sarif','embedded-cyclonedx-vex-json']
+    }
+
+    /** Presentation only. Never parse/rewrite a report on disk. */
+    static String prettyConsoleJson(String text) {
+        try {
+            // Reject mixed/non-JSON output; do not discard any original text.
+            new JsonSlurper().parseText(text)
+            return JsonOutput.prettyPrint(text)
+        } catch (RuntimeException ignored) {
+            return text
+        }
     }
 
     static String portableConsole(String format, String text) {

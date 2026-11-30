@@ -14,7 +14,16 @@ function Invoke-Scan([string[]]$Flags, [bool]$MustFail) {
     return $result
 }
 # A failing scan must display the full table before its diagnostic, and keep the JSON.
-$multi = Invoke-Scan @('-Pgrype.output=["table","json=build/reports/multi.json"]','-Pgrype.failOn=high') $true
+# Exercise the same Groovy list syntax used by Eclipse. Avoid JSON command-line
+# quoting differences between gradle.bat and Unix launchers.
+$buildFile = Join-Path $Fixture 'build.gradle'
+$originalBuild = [System.IO.File]::ReadAllBytes((Resolve-Path $buildFile).Path)
+try {
+    Add-Content -Path $buildFile -Value "grype { output = ['table', 'json=build/reports/multi.json'] }"
+    $multi = Invoke-Scan @('-Pgrype.failOn=high') $true
+} finally {
+    [System.IO.File]::WriteAllBytes((Resolve-Path $buildFile).Path, $originalBuild)
+}
 $header = $multi.IndexOf('INSTALLED')
 $row = $multi.IndexOf('lodash', [Math]::Max(0,$header))
 $errorIndex = $multi.IndexOf('discovered vulnerabilities at or above the severity threshold')

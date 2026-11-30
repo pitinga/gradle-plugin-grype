@@ -29,6 +29,50 @@ class GrypePluginTest {
     @Test void nativeVersionFlagDoesNotBuildJar() {
         assertFalse(runBuild("grype { version = true }",'grype','--dry-run').output.contains(':jar SKIPPED'))
     }
+    @Test void flatProvisioningDefaultsAreIndependentOfNativeVersion() {
+        def extension = new GrypeExtension()
+        assertEquals('latest',extension.grypeVersion)
+        assertTrue(extension.autoInstall)
+        assertTrue(extension.preferInstalled)
+        assertNull(extension.version)
+        assertEquals([:],extension.nativeOptionsSnapshot())
+    }
+    @Test void flatProvisioningConfiguresBothTasksAndKeepsNativeVersionSeparate() {
+        def result = runBuild("""
+            grype {
+                grypeVersion = '0.122.0'
+                autoInstall = false
+                preferInstalled = false
+                version = true
+            }
+            afterEvaluate {
+                ['grypeInstall','grype'].each { name ->
+                    def task = tasks.named(name).get()
+                    println name + '=' + [task.grypeVersion.get(),task.autoInstall.get(),task.preferInstalled.get()]
+                }
+                println 'ARGS=' + tasks.named('grype').get().nativeOptions.get()
+            }
+        """,'grypeInstall','grype','--dry-run')
+        assertTrue(result.output.contains('grypeInstall=[0.122.0, false, false]'))
+        assertTrue(result.output.contains('grype=[0.122.0, false, false]'))
+        assertTrue(result.output.contains('ARGS=[--version=true]'))
+        assertFalse(result.output.contains(':jar SKIPPED'))
+    }
+    @Test void provisioningProjectPropertiesOverrideDslWithoutLeakingIntoNativeFlags() {
+        def result = runBuild("""
+            grype { grypeVersion = '0.122.0'; autoInstall = true; preferInstalled = true; target = 'dir:.'; output = 'json' }
+            afterEvaluate {
+                ['grypeInstall','grype'].each { name ->
+                    def task = tasks.named(name).get()
+                    println name + '=' + [task.grypeVersion.get(),task.autoInstall.get(),task.preferInstalled.get()]
+                }
+                println 'ARGS=' + tasks.named('grype').get().nativeOptions.get()
+            }
+        """,'grypeInstall','grype','--dry-run','-Pgrype.grypeVersion=0.121.0','-Pgrype.autoInstall=false','-Pgrype.preferInstalled=false')
+        assertTrue(result.output.contains('grypeInstall=[0.121.0, false, false]'))
+        assertTrue(result.output.contains('grype=[0.121.0, false, false]'))
+        assertTrue(result.output.contains('ARGS=[--output=json]'))
+    }
     @Test void registersInstall() {
         assertTrue(runBuild('','tasks','--all').output.contains('grypeInstall'))
     }

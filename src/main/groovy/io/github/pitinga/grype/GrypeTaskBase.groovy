@@ -62,7 +62,7 @@ abstract class GrypeTaskBase extends DefaultTask {
     }
 
     /**
-     * Query the actual resolved executable, which may differ from grype.version
+     * Query the actual resolved executable, which may differ from grype.grypeVersion
      * when preferInstalled=true selects a binary from PATH.
      * Version reporting is informational and never hides a scan error.
      */

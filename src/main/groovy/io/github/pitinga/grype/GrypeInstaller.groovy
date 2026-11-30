@@ -231,7 +231,7 @@ class GrypeInstaller {
     }
 
     private static String resolveVersion(String requested) {
-        if (requested == null) throw new GradleException('grype.version is required')
+        if (requested == null) throw new GradleException('grype.grypeVersion is required')
         String version = requested.trim().replaceFirst(/^v/, '')
         if (version == 'latest') {
             def metadata = new JsonSlurper().parseText(new String(
@@ -242,7 +242,7 @@ class GrypeInstaller {
             version = metadata.tag_name?.toString()?.replaceFirst(/^v/, '')
         }
         if (!(version ==~ /\d+\.\d+\.\d+/)) {
-            throw new GradleException('grype.version must be latest or a stable version, for example 0.122.0')
+            throw new GradleException('grype.grypeVersion must be latest or a stable version, for example 0.122.0')
         }
         return version
     }

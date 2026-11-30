@@ -18,9 +18,9 @@ class GrypePlugin implements Plugin<Project> {
             task.outputs.upToDateWhen { false }
         }
         project.afterEvaluate {
-            install.configure { task -> configureInstaller(task,project,settings.installation) }
+            install.configure { task -> configureInstaller(task,project,settings) }
             scan.configure { task ->
-                configureInstaller(task,project,settings.installation)
+                configureInstaller(task,project,settings)
                 task.workingDirectory.set(project.layout.projectDirectory)
                 String target = project.providers.gradleProperty('grype.target').getOrElse(settings.target ?: '')
                 String commandOverride = project.providers.gradleProperty('grype.command').orNull
@@ -31,7 +31,7 @@ class GrypePlugin implements Plugin<Project> {
                 // Project properties use the same camelCase names as the DSL.
                 project.providers.gradlePropertiesPrefixedBy('grype.').get().each { key,value ->
                     String name = key.substring('grype.'.length())
-                    if (!(name in ['target','command','arguments','installation.version','installation.autoInstall','installation.preferInstalled'])) {
+                    if (!(name in ['target','command','arguments','grypeVersion','autoInstall','preferInstalled'])) {
                         String nativeName = GrypeArguments.nativeName(name)
                         opts[nativeName] = GrypeArguments.propertyValue(nativeName,value)
                     }
@@ -54,10 +54,10 @@ class GrypePlugin implements Plugin<Project> {
         }
     }
 
-    private static void configureInstaller(GrypeTaskBase task, Project project, GrypeInstallation settings) {
-        task.grypeVersion.set(project.providers.gradleProperty('grype.installation.version').getOrElse(settings.version))
-        task.autoInstall.set(project.providers.gradleProperty('grype.installation.autoInstall').map { it.toBoolean() }.getOrElse(settings.autoInstall))
-        task.preferInstalled.set(project.providers.gradleProperty('grype.installation.preferInstalled').map { it.toBoolean() }.getOrElse(settings.preferInstalled))
+    private static void configureInstaller(GrypeTaskBase task, Project project, GrypeExtension settings) {
+        task.grypeVersion.set(project.providers.gradleProperty('grype.grypeVersion').getOrElse(settings.grypeVersion))
+        task.autoInstall.set(project.providers.gradleProperty('grype.autoInstall').map { it.toBoolean() }.getOrElse(settings.autoInstall))
+        task.preferInstalled.set(project.providers.gradleProperty('grype.preferInstalled').map { it.toBoolean() }.getOrElse(settings.preferInstalled))
         task.gradleHomeDirectory.set(project.gradle.gradleUserHomeDir)
         task.rootDirectory.fileValue(project.rootDir)
     }

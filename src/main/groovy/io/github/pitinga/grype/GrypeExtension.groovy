@@ -2,18 +2,15 @@ package io.github.pitinga.grype
 
 /** Native Grype flags exposed as direct camelCase Gradle DSL properties. */
 class GrypeExtension {
-    final GrypeInstallation installation = new GrypeInstallation()
+    String grypeVersion = 'latest'
+    boolean autoInstall = true
+    boolean preferInstalled = true
     String target = ''
     List<String> command = []
     List<String> arguments = []
     Map<String,String> environment = [:]
     private final Map<String,Object> nativeValues = new LinkedHashMap<>()
 
-    void installation(Closure configure) {
-        configure.delegate = installation
-        configure.resolveStrategy = Closure.DELEGATE_FIRST
-        configure.call()
-    }
 
     /** Escape hatch for future Grype options, using the same camelCase convention. */
     void option(String name, Object value) {

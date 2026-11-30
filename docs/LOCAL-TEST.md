@@ -4,11 +4,9 @@ Use a locally published 0.1.0-SNAPSHOT (gradle publishToMavenLocal in the plugin
 
 ```groovy
 grype {
-    installation {
-        version = 'latest'
-        autoInstall = true
-        preferInstalled = true
-    }
+    grypeVersion = 'latest'
+    autoInstall = true
+    preferInstalled = true
 
     // Default: builds bootJar or jar
     // target = 'dir:.'

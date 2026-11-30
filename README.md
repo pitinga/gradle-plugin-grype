@@ -8,11 +8,9 @@ plugins {
     id 'io.github.pitinga.grype' version '0.1.0-SNAPSHOT'
 }
 grype {
-    installation {
-        version = 'latest'
-        autoInstall = true
-        preferInstalled = true
-    }
+    grypeVersion = 'latest'
+    autoInstall = true
+    preferInstalled = true
     output = 'json'
     file = 'build/reports/grype.json'
     onlyFixed = true
@@ -79,7 +77,7 @@ Use `output = ['table', 'json=build/reports/grype.json']` for multiple native ou
 | `vuln` | `--vuln` |
 | `id` | `--id` (explain; requires Grype JSON on stdin) |
 
-Reference: https://oss.anchore.com/docs/reference/grype/cli/ (documented 0.119.0; CI exercises 0.122.0). Future flags can be set through `option('futureGrypeOption', value)` or `-Pgrype.futureGrypeOption=value` without a plugin update. For repeated CLI properties pass a JSON array as the value. Native config/environment may be set through config, profile and environment (e.g. GRYPE_DB_AUTO_UPDATE); these are not aliases for CLI flags. Installation options are separate because --version is a native boolean flag, not a binary version selector.
+Reference: https://oss.anchore.com/docs/reference/grype/cli/ (documented 0.119.0; CI exercises 0.122.0). Future flags can be set through `option('futureGrypeOption', value)` or `-Pgrype.futureGrypeOption=value` without a plugin update. For repeated CLI properties pass a JSON array as the value. Native config/environment may be set through config, profile and environment (e.g. GRYPE_DB_AUTO_UPDATE); these are not aliases for CLI flags. Plugin-only provisioning properties are configured at the same level as native flags: `grypeVersion` (default `latest`), `autoInstall` (default `true`), and `preferInstalled` (default `true`). They are never forwarded to Grype. `version` remains the native boolean `--version` flag. Override provisioning with `-Pgrype.grypeVersion=0.122.0`, `-Pgrype.autoInstall=false`, or `-Pgrype.preferInstalled=false`. With `preferInstalled=true`, a binary in PATH takes precedence over the requested download version.
 
 See [local test configuration](docs/LOCAL-TEST.md) for every scan setting and independent database command examples. The CI also checks the actual executable's help and command-specific parser acceptance for flag drift, with an invalid-flag negative control.
 

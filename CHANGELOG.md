@@ -6,3 +6,5 @@
 - Direct camelCase Gradle DSL properties for native Grype flags, repeated values, native subcommands and positional arguments; no options map or semantic aliases.
 
 - Add native config locations --all; verify config --load and explain --id against command-specific parser behavior, preserving strict flag inventory checks.
+
+- Flatten the public provisioning DSL to grypeVersion, autoInstall and preferInstalled; preserve the native version flag and defaults.

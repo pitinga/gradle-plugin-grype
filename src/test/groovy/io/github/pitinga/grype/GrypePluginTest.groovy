@@ -69,6 +69,17 @@ class GrypePluginTest {
         def result = runBuild("grype { target = 'dir:.'; output = 'json'; file = 'build/report.json'; onlyFixed = true; failOn = 'high'; sortBy = 'severity'; byCve = true; exclude = ['./build/tmp/**'] }; afterEvaluate { println 'ARGS=' + tasks.named('grype').get().nativeOptions.get() }",'grype','--dry-run')
         ['--output=json','--file=build/report.json','--only-fixed=true','--fail-on=high','--sort-by=severity','--by-cve=true','--exclude=./build/tmp/**'].each { assertTrue(result.output.contains(it),it) }
     }
+    @Test void configLocationsAllUsesNativeFlag() {
+        def result = runBuild("grype { command = ['config','locations']; all = true }; afterEvaluate { println 'ARGS=' + tasks.named('grype').get().nativeOptions.get() }",'grype','--dry-run')
+        assertTrue(result.output.contains('--all=true'))
+        assertFalse(result.output.contains(':jar SKIPPED'))
+    }
+    @Test void configLoadAndExplainIdAreNativeProperties() {
+        def extension = new GrypeExtension()
+        extension.load = true
+        extension.id = ['CVE-2021-44228']
+        assertEquals(['--load=true','--id=CVE-2021-44228'],GrypeArguments.build(extension.nativeOptionsSnapshot()))
+    }
     @Test void preservesPrefixesAndImageReferences() {
         ['dir:.','file:C:\\folder\\app.jar','registry:alpine:3.20','sbom:report.json','pkg:maven/log4j/log4j@1.2.17'].each {
             assertEquals(it,GrypeArguments.target(it,null))

@@ -27,6 +27,9 @@ class GrypeExtension {
     void setAddCpesIfNone(Object value) { option('addCpesIfNone', value) }
     Object getAddCpesIfNone() { nativeValues['add-cpes-if-none'] }
 
+    void setAll(Object value) { option('all', value) }
+    Object getAll() { nativeValues['all'] }
+
     void setByCve(Object value) { option('byCve', value) }
     Object getByCve() { nativeValues['by-cve'] }
 

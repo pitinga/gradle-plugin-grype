@@ -65,4 +65,4 @@ grype {
 }
 ```
 
-Other command-specific flags: config -> load; db diff -> packages, vulns; explain -> id. Use command and arguments for positional values. Do not enable all flags in one invocation: the CLI has command-specific and mutually incompatible options.
+Other command-specific flags: config -> load; config locations -> all; db diff -> packages, vulns; explain -> id (requires Grype JSON on stdin, not yet exposed as a plugin input). Use command and arguments for positional values. Do not enable all flags in one invocation: the CLI has command-specific and mutually incompatible options.

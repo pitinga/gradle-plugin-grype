@@ -41,6 +41,7 @@ Use `output = ['table', 'json=build/reports/grype.json']` for multiple native ou
 | Gradle property | Grype long flag |
 |---|---|
 | `addCpesIfNone` | `--add-cpes-if-none` |
+| `all` | `--all` (config locations) |
 | `byCve` | `--by-cve` |
 | `config` | `--config` |
 | `distro` | `--distro` |
@@ -64,7 +65,7 @@ Use `output = ['table', 'json=build/reports/grype.json']` for multiple native ou
 | `verbose` | `--verbose` |
 | `version` | `--version` |
 | `vex` | `--vex` |
-| `load` | `--load` |
+| `load` | `--load` (config) |
 | `packages` | `--packages` |
 | `vulns` | `--vulns` |
 | `broadCpeMatching` | `--broad-cpe-matching` |
@@ -76,10 +77,10 @@ Use `output = ['table', 'json=build/reports/grype.json']` for multiple native ou
 | `provider` | `--provider` |
 | `publishedAfter` | `--published-after` |
 | `vuln` | `--vuln` |
-| `id` | `--id` |
+| `id` | `--id` (explain; requires Grype JSON on stdin) |
 
 Reference: https://oss.anchore.com/docs/reference/grype/cli/ (documented 0.119.0; CI exercises 0.122.0). Future flags can be set through `option('futureGrypeOption', value)` or `-Pgrype.futureGrypeOption=value` without a plugin update. For repeated CLI properties pass a JSON array as the value. Native config/environment may be set through config, profile and environment (e.g. GRYPE_DB_AUTO_UPDATE); these are not aliases for CLI flags. Installation options are separate because --version is a native boolean flag, not a binary version selector.
 
-See [local test configuration](docs/LOCAL-TEST.md) for every scan setting and independent database command examples. The CI also checks the actual executable's help for flag drift.
+See [local test configuration](docs/LOCAL-TEST.md) for every scan setting and independent database command examples. The CI also checks the actual executable's help and command-specific parser acceptance for flag drift, with an invalid-flag negative control.
 
 Build locally: gradle clean test validatePlugins publishToMavenLocal. Installation verifies SHA-256 and caches in Gradle user home/grype, falling back to project .gradle/grype on permission errors. Native Grype exit codes are preserved as Gradle failures (including 2). Standalone Syft generation is not included. Publication requires stable version and validated CI.

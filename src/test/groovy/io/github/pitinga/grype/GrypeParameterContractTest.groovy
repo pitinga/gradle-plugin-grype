@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.*
 class GrypeParameterContractTest {
     static final List CASES = [
         ['addCpesIfNone', 'add-cpes-if-none', true],
+        ['all', 'all', true],
         ['byCve', 'by-cve', true],
         ['config', 'config', ['first.yaml', 'config with spaces.yaml']],
         ['distro', 'distro', 'alpine:3.20'],

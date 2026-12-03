@@ -38,48 +38,62 @@ Use `output = ['table', 'json=build/reports/grype.json']` for multiple native ou
 
 The plugin captures stdout and stderr separately, prints native console output before diagnostics, strips terminal escape sequences from plain console text, and routes diagnostics by severity. Explicit single JSON console output is indented (up to 8 MiB); larger or mixed-format output remains unformatted. Native report files are not reformatted or re-encoded. The plugin confirms explicit report destinations after successful scans or severity-gate failures. No terminal encoding changes or new scanner flags are required.
 
+## Plugin properties and defaults
+
+| Property | Type | Default | Behavior |
+|---|---|---|---|
+| grypeVersion | String | `latest` | Requested download version; pin for reproducible scans. |
+| autoInstall | boolean | `true` | Allow verified download when required. |
+| preferInstalled | boolean | `true` | Prefer an executable on PATH over the requested download version. |
+| target | String | `''` | Without target or command, build and scan bootJar or jar. |
+| command | List | `[]` | Native subcommand tokens. |
+| arguments | List | `[]` | Additional positional arguments. |
+| environment | Map | `[:]` | Additional environment variables for the native process. |
+
+Native CLI properties accept native values and default to unset (null); omission preserves the native CLI, environment and configuration defaults. The plugin forwards explicit false and zero. Future flags may be supplied with the documented option method.
+
 ## Native CLI properties
 
-| Gradle property | Grype long flag |
-|---|---|
-| `addCpesIfNone` | `--add-cpes-if-none` |
-| `all` | `--all` (config locations) |
-| `byCve` | `--by-cve` |
-| `config` | `--config` |
-| `distro` | `--distro` |
-| `exclude` | `--exclude` |
-| `failOn` | `--fail-on` |
-| `file` | `--file` |
-| `from` | `--from` |
-| `help` | `--help` |
-| `ignoreStates` | `--ignore-states` |
-| `name` | `--name` |
-| `onlyFixed` | `--only-fixed` |
-| `onlyNotfixed` | `--only-notfixed` |
-| `output` | `--output` |
-| `platform` | `--platform` |
-| `profile` | `--profile` |
-| `quiet` | `--quiet` |
-| `scope` | `--scope` |
-| `showSuppressed` | `--show-suppressed` |
-| `sortBy` | `--sort-by` |
-| `template` | `--template` |
-| `verbose` | `--verbose` |
-| `version` | `--version` |
-| `vex` | `--vex` |
-| `load` | `--load` (config) |
-| `packages` | `--packages` |
-| `vulns` | `--vulns` |
-| `broadCpeMatching` | `--broad-cpe-matching` |
-| `ecosystem` | `--ecosystem` |
-| `fixedState` | `--fixed-state` |
-| `limit` | `--limit` |
-| `modifiedAfter` | `--modified-after` |
-| `pkg` | `--pkg` |
-| `provider` | `--provider` |
-| `publishedAfter` | `--published-after` |
-| `vuln` | `--vuln` |
-| `id` | `--id` (explain; requires Grype JSON on stdin) |
+| Gradle property | Grype long flag | Plugin default |
+|---|---|---|
+| `addCpesIfNone` | `--add-cpes-if-none` | unset |
+| `all` | `--all` (config locations) | unset |
+| `byCve` | `--by-cve` | unset |
+| `config` | `--config` | unset |
+| `distro` | `--distro` | unset |
+| `exclude` | `--exclude` | unset |
+| `failOn` | `--fail-on` | unset |
+| `file` | `--file` | unset |
+| `from` | `--from` | unset |
+| `help` | `--help` | unset |
+| `ignoreStates` | `--ignore-states` | unset |
+| `name` | `--name` | unset |
+| `onlyFixed` | `--only-fixed` | unset |
+| `onlyNotfixed` | `--only-notfixed` | unset |
+| `output` | `--output` | unset |
+| `platform` | `--platform` | unset |
+| `profile` | `--profile` | unset |
+| `quiet` | `--quiet` | unset |
+| `scope` | `--scope` | unset |
+| `showSuppressed` | `--show-suppressed` | unset |
+| `sortBy` | `--sort-by` | unset |
+| `template` | `--template` | unset |
+| `verbose` | `--verbose` | unset |
+| `version` | `--version` | unset |
+| `vex` | `--vex` | unset |
+| `load` | `--load` (config) | unset |
+| `packages` | `--packages` | unset |
+| `vulns` | `--vulns` | unset |
+| `broadCpeMatching` | `--broad-cpe-matching` | unset |
+| `ecosystem` | `--ecosystem` | unset |
+| `fixedState` | `--fixed-state` | unset |
+| `limit` | `--limit` | unset |
+| `modifiedAfter` | `--modified-after` | unset |
+| `pkg` | `--pkg` | unset |
+| `provider` | `--provider` | unset |
+| `publishedAfter` | `--published-after` | unset |
+| `vuln` | `--vuln` | unset |
+| `id` | `--id` (explain; requires Grype JSON on stdin) | unset |
 
 Reference: https://oss.anchore.com/docs/reference/grype/cli/ (documented 0.119.0; CI exercises 0.122.0). Future flags can be set through `option('futureGrypeOption', value)` or `-Pgrype.futureGrypeOption=value` without a plugin update. For repeated CLI properties pass a JSON array as the value. Native config/environment may be set through config, profile and environment (e.g. GRYPE_DB_AUTO_UPDATE); these are not aliases for CLI flags. Plugin-only provisioning properties are configured at the same level as native flags: `grypeVersion` (default `latest`), `autoInstall` (default `true`), and `preferInstalled` (default `true`). They are never forwarded to Grype. `version` remains the native boolean `--version` flag. Override provisioning with `-Pgrype.grypeVersion=0.122.0`, `-Pgrype.autoInstall=false`, or `-Pgrype.preferInstalled=false`. With `preferInstalled=true`, a binary in PATH takes precedence over the requested download version.
 

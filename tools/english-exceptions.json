@@ -1,0 +1,22 @@
+[
+  {
+    "path": "src/test/groovy/io/github/pitinga/grype/GrypeReportOutputTest.groovy",
+    "line": "String unicode = '┌─────┬──────────┐\\n│ Ação │ CVE-2026-63337 │\\n├─────┼──────────┤\\n└─────┴──────────┘\\n'",
+    "reason": "Intentional multilingual UTF-8 report fixture; preserve native data."
+  },
+  {
+    "path": "src/test/groovy/io/github/pitinga/grype/GrypeReportOutputTest.groovy",
+    "line": "String original = '{\"name\":\"ação\",\"city\":\"東京\",\"CVE\":\"CVE-2026-63337\",\"emoji\":\"😃\"}'",
+    "reason": "Intentional multilingual UTF-8 report fixture; preserve native data."
+  },
+  {
+    "path": "src/test/groovy/io/github/pitinga/grype/GrypeReportOutputTest.groovy",
+    "line": "String nativeJson = '{\"matches\":[{\"name\":\"ação\",\"description\":\"x\\\\n{y}\",\"risk\":0.54708}],\"valid\":true}'",
+    "reason": "Intentional multilingual UTF-8 report fixture; preserve native data."
+  },
+  {
+    "path": "src/test/groovy/io/github/pitinga/grype/GrypeReportOutputTest.groovy",
+    "line": "byte[] bytes = '{\"note\":\"ação\",\"box\":\"┌\"}'.getBytes('UTF-8')",
+    "reason": "Intentional multilingual UTF-8 report fixture; preserve native data."
+  }
+]

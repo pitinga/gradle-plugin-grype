@@ -58,7 +58,9 @@ class ReleaseContractTests(unittest.TestCase):
     def bundle_fixture(self, descriptor=None, marker_group="io.github.pitinga", embedded_version=None, invalid=False,
                        implementation="io.github.pitinga.trivy.TrivyPlugin"):
         if descriptor is None:
-            descriptor = "implementation-class=" + implementation
+            descriptor = ("implementation-class=" + implementation + "\n"
+                          "compatibility.feature.configuration-cache=DECLARED_SUPPORTED\n"
+                          "compatibility.feature.isolated-projects=DECLARED_SUPPORTED\n")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             maven = root / "maven"
@@ -110,6 +112,13 @@ class ReleaseContractTests(unittest.TestCase):
         for value in ("implementation-class=Fixture", "", "implementation-class=io.github.pitinga.trivy.TrivyPlugin\nimplementation-class=Other"):
             with self.subTest(value=value):
                 self.bundle_fixture(descriptor=value, invalid=True)
+
+    def test_reject_unexpected_or_duplicate_compatibility_properties(self):
+        prefix = "implementation-class=io.github.pitinga.trivy.TrivyPlugin\n"
+        for extra in ("compatibility.feature.configuration-cache=WRONG",
+                      "compatibility.feature.isolated-projects=DECLARED_SUPPORTED\ncompatibility.feature.isolated-projects=DECLARED_SUPPORTED",
+                      "unrecognized=fixture"):
+            self.bundle_fixture(descriptor=prefix + extra, invalid=True)
 
     def test_reject_marker_and_embedded_version_mismatch(self):
         self.bundle_fixture(marker_group="other", invalid=True)

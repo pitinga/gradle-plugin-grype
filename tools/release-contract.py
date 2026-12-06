@@ -120,7 +120,18 @@ def verify_bundle(directory, meta):
                     def properties(path):
                         return [line.strip() for line in jar.read(path).decode("utf-8").splitlines()
                                 if line.strip() and not line.lstrip().startswith(("#", "!"))]
-                    require(properties(descriptor) == ["implementation-class=" + implementation],
+                    # Gradle generates additional feature declarations for plugins
+                    # declaring configuration-cache and isolated-projects support.
+                    allowed = {"implementation-class": implementation,
+                               "compatibility.feature.configuration-cache": "DECLARED_SUPPORTED",
+                               "compatibility.feature.isolated-projects": "DECLARED_SUPPORTED"}
+                    actual = {}
+                    for line in properties(descriptor):
+                        key, separator, value = line.partition("=")
+                        require(separator and key not in actual and key in allowed
+                                and value == allowed[key], "Plugin implementation descriptor mismatch: " + key[:80])
+                        actual[key] = value
+                    require(actual.get("implementation-class") == implementation,
                             "Plugin implementation descriptor mismatch")
                     require(properties(resource) == ["version=" + version], "Embedded version mismatch")
     return checksum

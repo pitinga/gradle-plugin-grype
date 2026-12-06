@@ -20,4 +20,4 @@ jobs:
       - name: Check configuration documentation
         run: python3 tools/check-documentation.py
       - name: Test release contract
-        run: python3 -m unittest discover -s tools -p 'test-release*.py'
+        run: python3 tools/test-release-contract.py

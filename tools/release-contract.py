@@ -110,10 +110,19 @@ def verify_bundle(directory, meta):
                 import io
                 with zipfile.ZipFile(io.BytesIO(archive.read(item))) as jar:
                     descriptor = "META-INF/gradle-plugins/" + plugin + ".properties"
-                    require(descriptor in jar.namelist(), "Plugin descriptor is missing")
+                    suffix = plugin.rsplit(".", 1)[1]
+                    implementation = plugin + "." + suffix.capitalize() + "Plugin"
                     resource = plugin.replace(".", "/") + "/plugin.properties"
-                    require(re.search(r"^version=" + re.escape(version) + r"$",
-                                      jar.read(resource).decode("utf-8"), re.M), "Embedded version mismatch")
+                    for required in (descriptor, resource, implementation.replace(".", "/") + ".class"):
+                        require(jar.namelist().count(required) == 1, "Missing or duplicate JAR member: " + required)
+                    require(sum(info.file_size for info in jar.infolist()) <= MAX_BYTES,
+                            "Expanded implementation JAR exceeds limit")
+                    def properties(path):
+                        return [line.strip() for line in jar.read(path).decode("utf-8").splitlines()
+                                if line.strip() and not line.lstrip().startswith(("#", "!"))]
+                    require(properties(descriptor) == ["implementation-class=" + implementation],
+                            "Plugin implementation descriptor mismatch")
+                    require(properties(resource) == ["version=" + version], "Embedded version mismatch")
     return checksum
 
 
@@ -168,6 +177,7 @@ def verify_release(repo, name, plugin, tag, release, directory):
     sha = fields["Source commit"]
     require(tag_commit(repo, tag) == sha, "Tag and release source commit differ")
     require(version_from(command("git", "show", sha + ":build.gradle")) == tag[1:], "Tag and build version differ")
+    changelog_section(command("git", "show", sha + ":CHANGELOG.md"), tag[1:])
     require(subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"]).returncode == 0,
             "Release commit is not in the selected main history")
     meta = metadata(name, plugin, tag[1:], sha, fields["CI run"])
@@ -185,13 +195,18 @@ def verify_release(repo, name, plugin, tag, release, directory):
     return meta
 
 
-def notes_for(meta, checksum):
-    text = Path("CHANGELOG.md").read_text(encoding="utf-8")
-    match = re.search(r"(?m)^## " + re.escape(meta["version"]) + r"(?:[ \t].*)?$", text)
-    require(match, "Current stable version has no changelog entry")
-    rest = text[match.end():].strip()
-    section = re.split(r"\n#{1,2} ", rest, maxsplit=1)[0].strip()
+def changelog_section(text, version):
+    pattern = r"(?m)^## " + re.escape(version) + r"(?:[ \t][^\r\n]*)?$"
+    matches = list(re.finditer(pattern, text))
+    require(len(matches) == 1, "Expected exactly one changelog entry for the stable version")
+    rest = text[matches[0].end():]
+    section = re.split(r"(?m)^#{1,2}[ \t]+", rest, maxsplit=1)[0].strip()
     require(section, "Current changelog entry is empty")
+    return section
+
+
+def notes_for(meta, checksum):
+    section = changelog_section(Path("CHANGELOG.md").read_text(encoding="utf-8"), meta["version"])
     return (section + "\n\nCI run: " + meta["ci_run"] + "\nSource commit: "
             + meta["source_commit"] + "\nSHA-256: " + checksum
             + "\n\nGradle Plugin Portal publication is independent and was not performed.\n")

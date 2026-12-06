@@ -112,8 +112,9 @@ class GrypeInstaller {
             String expected = checksumFor(checksums, asset)
             Path archive = staging.resolve(asset)
             logger.lifecycle('Downloading Grype ' + version + ' (' + platform + ') from official GitHub Releases')
-            Files.write(archive, fetch(base.resolve(asset), MAX_ARCHIVE_BYTES),
-                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+            Files.newOutputStream(archive, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).withCloseable { output ->
+                fetchTo(base.resolve(asset), MAX_ARCHIVE_BYTES, output)
+            }
             String actual = hexSha256(archive)
             if (!actual.equalsIgnoreCase(expected)) {
                 throw new GradleException('Grype archive SHA-256 mismatch for ' + asset + '. Installation aborted.')
@@ -170,18 +171,58 @@ class GrypeInstaller {
             }
             if (!found) throw new GradleException('Grype executable not found in ZIP archive.')
         } else {
-            Process process = new ProcessBuilder('tar', '-xzf', archive.toString(), '-C', destination.toString(), binaryName)
-                .redirectErrorStream(true).start()
-            // Read error output while waiting so the subprocess cannot block on a full pipe.
-            String details = process.inputStream.getText('UTF-8')
-            if (!process.waitFor(120, TimeUnit.SECONDS)) {
+            runProcess(new ProcessBuilder('tar', '-xzf', archive.toString(), '-C', destination.toString(), binaryName),
+                120_000L, 'extracting Grype archive with tar', destination.parent)
+        }
+    }
+
+    // Redirect diagnostics instead of reading a pipe before the deadline.
+    // Read at most 64 KiB of diagnostics; temporary output is removed after exit.
+    static String runProcess(ProcessBuilder builder, long timeoutMillis, String operation, Path temporaryDirectory) {
+        Path diagnostics = Files.createTempFile(temporaryDirectory, '.grype-process-', '.log')
+        Process process = null
+        try {
+            process = builder.redirectErrorStream(true).redirectOutput(diagnostics.toFile()).start()
+            if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
+                process.descendants().forEach { child -> child.destroyForcibly() }
                 process.destroyForcibly()
-                throw new GradleException('Timed out extracting Grype archive with tar.')
+                if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                    throw new GradleException('Unable to terminate process after timeout: ' + operation)
+                }
+                throw new GradleException('Timed out ' + operation + '.')
+            }
+            String details = Files.newInputStream(diagnostics).withCloseable { input ->
+                new String(input.readNBytes(64 * 1024), StandardCharsets.UTF_8)
             }
             if (process.exitValue() != 0) {
-                throw new GradleException('Unable to extract Grype: ' + details.trim())
+                throw new GradleException('Process failed while ' + operation + ': ' + details.trim())
             }
+            return details
+        } catch (InterruptedException interrupted) {
+            if (process != null && process.isAlive()) {
+                process.descendants().forEach { child -> child.destroyForcibly() }
+                process.destroyForcibly()
+            }
+            Thread.currentThread().interrupt()
+            throw new GradleException('Interrupted while ' + operation + '.', interrupted)
+        } finally {
+            if (process != null && process.isAlive()) process.destroyForcibly()
+            if (process == null || !process.isAlive()) Files.deleteIfExists(diagnostics)
         }
+    }
+
+    static long copyBounded(InputStream input, OutputStream output, long maxBytes, long expectedBytes = -1L) {
+        if (expectedBytes > maxBytes) throw new GradleException('Grype download exceeded maximum allowed size.')
+        byte[] buffer = new byte[64 * 1024]
+        long total = 0
+        int count
+        while ((count = input.read(buffer)) != -1) {
+            if (count > maxBytes - total) throw new GradleException('Grype download exceeded maximum allowed size.')
+            total += count
+            output.write(buffer, 0, count)
+        }
+        if (expectedBytes >= 0 && total != expectedBytes) throw new GradleException('Grype download length mismatch.')
+        return total
     }
 
     static String platformId() {
@@ -283,6 +324,12 @@ class GrypeInstaller {
     }
 
     private static byte[] fetch(URI initial, long maxBytes) {
+        ByteArrayOutputStream output = new ByteArrayOutputStream()
+        fetchTo(initial, maxBytes, output)
+        return output.toByteArray()
+    }
+
+    private static void fetchTo(URI initial, long maxBytes, OutputStream output) {
         URI uri = initial
         for (int redirects = 0; redirects <= 8; redirects++) {
             if (uri.scheme != 'https' || uri.userInfo != null || !approvedHost(uri.host)) {
@@ -306,18 +353,11 @@ class GrypeInstaller {
                     continue
                 }
                 if (status != 200) throw new GradleException('GitHub download failed: HTTP ' + status + ' for ' + uri)
-                ByteArrayOutputStream output = new ByteArrayOutputStream()
+                long expected = conn.contentLengthLong
                 conn.inputStream.withCloseable { stream ->
-                    byte[] buffer = new byte[64 * 1024]
-                    long total = 0
-                    int count
-                    while ((count = stream.read(buffer)) != -1) {
-                        total += count
-                        if (total > maxBytes) throw new GradleException('Grype download exceeded maximum allowed size.')
-                        output.write(buffer, 0, count)
-                    }
+                    copyBounded(stream, output, maxBytes, expected)
                 }
-                return output.toByteArray()
+                return
             } finally {
                 conn.disconnect()
             }

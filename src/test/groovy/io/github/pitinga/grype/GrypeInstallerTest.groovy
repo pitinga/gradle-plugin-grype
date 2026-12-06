@@ -38,4 +38,53 @@ class GrypeInstallerTest {
             GrypeInstaller.archiveName('0.122.0', 'windows-arm64')
         }
     }
+    @Test
+    void boundsDownloadStreamingAndRejectsTruncation() {
+        byte[] bytes = [1, 2, 3, 4] as byte[]
+        def output = new ByteArrayOutputStream()
+        assertEquals(4L, GrypeInstaller.copyBounded(new ByteArrayInputStream(bytes), output, 4L, 4L))
+        assertArrayEquals(bytes, output.toByteArray())
+        assertThrows(RuntimeException) {
+            GrypeInstaller.copyBounded(new ByteArrayInputStream(bytes), new ByteArrayOutputStream(), 3L)
+        }
+        assertThrows(RuntimeException) {
+            GrypeInstaller.copyBounded(new ByteArrayInputStream(bytes), new ByteArrayOutputStream(), 5L, 5L)
+        }
+        assertThrows(RuntimeException) {
+            GrypeInstaller.copyBounded(new ByteArrayInputStream(bytes), new ByteArrayOutputStream(), 3L, 4L)
+        }
+    }
+
+    @Test
+    void subprocessDeadlineDoesNotWaitForOutputEof() {
+        def dir = java.nio.file.Files.createTempDirectory('grype-process-test')
+        try {
+            def windows = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('win')
+            def javaExecutable = new File(System.getProperty('java.home'), 'bin/java' + (windows ? '.exe' : ''))
+            def source = dir.resolve('Slow.java')
+            java.nio.file.Files.writeString(source, 'class Slow { public static void main(String[] args) throws Exception { Thread.sleep(30000); } }')
+            long start = System.nanoTime()
+            def error = assertThrows(RuntimeException) {
+                GrypeInstaller.runProcess(new ProcessBuilder(javaExecutable.absolutePath, source.toString()), 500L, 'testing timeout', dir)
+            }
+            assertTrue(error.message.contains('Timed out'), error.message)
+            assertTrue(java.util.concurrent.TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start) < 10)
+            assertFalse(dir.toFile().listFiles().any { it.name.endsWith('.log') })
+        } finally { dir.toFile().deleteDir() }
+    }
+
+    @Test
+    void subprocessCanEmitMoreThanPipeCapacity() {
+        def dir = java.nio.file.Files.createTempDirectory('grype-output-test')
+        try {
+            def windows = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('win')
+            def javaExecutable = new File(System.getProperty('java.home'), 'bin/java' + (windows ? '.exe' : ''))
+            def source = dir.resolve('Verbose.java')
+            java.nio.file.Files.writeString(source, 'class Verbose { public static void main(String[] args) { System.err.print("x".repeat(200000)); } }')
+            def details = GrypeInstaller.runProcess(new ProcessBuilder(javaExecutable.absolutePath, source.toString()), 30000L, 'testing output', dir)
+            assertEquals(65536, details.length())
+            assertFalse(dir.toFile().listFiles().any { it.name.endsWith('.log') })
+        } finally { dir.toFile().deleteDir() }
+    }
+
 }

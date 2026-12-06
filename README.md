@@ -1,11 +1,11 @@
 # Gradle Grype Plugin
 
-Initial stable version 0.1.0. Based on gradle-plugin-trivy for architecture, installation and CI; the Grype CLI is the source of truth for flags. Native kebab-case names are converted mechanically to camelCase for Gradle, without semantic aliases.
+Current development version 0.1.1. Based on gradle-plugin-trivy for architecture, installation and CI; the Grype CLI is the source of truth for flags. Native kebab-case names are converted mechanically to camelCase for Gradle, without semantic aliases.
 
 ```groovy
 plugins {
     id 'java'
-    id 'io.github.pitinga.grype' version '0.1.0'
+    id 'io.github.pitinga.grype' version '0.1.1'
 }
 grype {
     grypeVersion = 'latest'

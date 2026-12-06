@@ -176,13 +176,29 @@ class GrypeInstaller {
         }
     }
 
-    // Redirect diagnostics instead of reading a pipe before the deadline.
-    // Read at most 64 KiB of diagnostics; temporary output is removed after exit.
+    // Drain diagnostics concurrently with the deadline and keep only the first 64 KiB.
+    // No temporary output file can remain locked after forced termination on Windows.
     static String runProcess(ProcessBuilder builder, long timeoutMillis, String operation, Path temporaryDirectory) {
-        Path diagnostics = Files.createTempFile(temporaryDirectory, '.grype-process-', '.log')
-        Process process = null
+        Process process = builder.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.PIPE).start()
+        ByteArrayOutputStream output = new ByteArrayOutputStream()
+        def failure = new java.util.concurrent.atomic.AtomicReference<IOException>()
+        Thread drain = new Thread({
+            try {
+                process.inputStream.withCloseable { input ->
+                    byte[] buffer = new byte[8192]
+                    int count
+                    while ((count = input.read(buffer)) != -1) {
+                        int retained = Math.min(count, 64 * 1024 - output.size())
+                        if (retained > 0) output.write(buffer, 0, retained)
+                    }
+                }
+            } catch (IOException error) {
+                failure.set(error)
+            }
+        } as Runnable, 'grype-process-output')
+        drain.daemon = true
+        drain.start()
         try {
-            process = builder.redirectErrorStream(true).redirectOutput(diagnostics.toFile()).start()
             if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
                 process.descendants().forEach { child -> child.destroyForcibly() }
                 process.destroyForcibly()
@@ -191,23 +207,23 @@ class GrypeInstaller {
                 }
                 throw new GradleException('Timed out ' + operation + '.')
             }
-            String details = Files.newInputStream(diagnostics).withCloseable { input ->
-                new String(input.readNBytes(64 * 1024), StandardCharsets.UTF_8)
-            }
+            drain.join(2000L)
+            if (drain.isAlive()) throw new GradleException('Timed out collecting process diagnostics: ' + operation)
+            if (failure.get() != null) throw new GradleException('Unable to read process diagnostics: ' + operation, failure.get())
+            String details = output.toString(StandardCharsets.UTF_8)
             if (process.exitValue() != 0) {
                 throw new GradleException('Process failed while ' + operation + ': ' + details.trim())
             }
             return details
         } catch (InterruptedException interrupted) {
-            if (process != null && process.isAlive()) {
+            if (process.isAlive()) {
                 process.descendants().forEach { child -> child.destroyForcibly() }
                 process.destroyForcibly()
             }
             Thread.currentThread().interrupt()
             throw new GradleException('Interrupted while ' + operation + '.', interrupted)
         } finally {
-            if (process != null && process.isAlive()) process.destroyForcibly()
-            if (process == null || !process.isAlive()) Files.deleteIfExists(diagnostics)
+            if (process.isAlive()) process.destroyForcibly()
         }
     }
 

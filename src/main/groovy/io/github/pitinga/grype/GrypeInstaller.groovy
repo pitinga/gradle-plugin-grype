@@ -43,15 +43,19 @@ class GrypeInstaller {
     }
 
     File resolve() {
+        String requested = validateRequestedVersion(config.version)
         if (config.preferInstalled) {
             File existing = onPath()
             if (existing != null) {
-                logger.lifecycle('Using Grype from PATH: ' + existing.absolutePath)
-                return existing
+                if (requested == 'latest' || matchesInstalledVersion(existing, requested)) {
+                    logger.lifecycle('Using Grype from PATH: ' + existing.absolutePath)
+                    return existing
+                }
+                logger.warn('Grype from PATH does not match requested version ' + requested + '; checking managed cache.')
             }
         }
 
-        String version = resolveVersion(config.version)
+        String version = resolveVersion(requested)
         String platform = platformId()
         List<Path> roots = [
             gradleHome.toPath().resolve('grype'),
@@ -287,9 +291,33 @@ class GrypeInstaller {
         return HexFormat.of().formatHex(digest.digest())
     }
 
-    private static String resolveVersion(String requested) {
+    static String validateRequestedVersion(String requested) {
         if (requested == null) throw new GradleException('grype.grypeVersion is required')
         String version = requested.trim().replaceFirst(/^v/, '')
+        if (version != 'latest' && !(version ==~ /\d+\.\d+\.\d+/)) {
+            throw new GradleException('grype.grypeVersion must be latest or a stable version, for example 0.122.0')
+        }
+        return version
+    }
+
+    private boolean matchesInstalledVersion(File executable, String requested) {
+        try {
+            String output = runProcess(new ProcessBuilder(executable.absolutePath, 'version'),
+                30_000L, 'checking installed Grype version', gradleHome.toPath())
+            return versionMatches(requested, output)
+        } catch (Exception ex) {
+            if (Thread.currentThread().isInterrupted()) throw ex
+            logger.warn('Unable to verify version of Grype from PATH; checking managed cache.')
+            return false
+        }
+    }
+
+    static boolean versionMatches(String requested, String output) {
+        validateRequestedVersion(requested) == GrypeTaskBase.parseGrypeCliVersion(output)
+    }
+
+    private static String resolveVersion(String requested) {
+        String version = validateRequestedVersion(requested)
         if (version == 'latest') {
             def metadata = new JsonSlurper().parseText(new String(
                 fetch(URI.create('https://api.github.com/repos/anchore/grype/releases/latest'), MAX_TEXT_BYTES),

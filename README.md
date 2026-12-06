@@ -44,7 +44,7 @@ The plugin captures stdout and stderr separately, prints native console output b
 |---|---|---|---|
 | grypeVersion | String | `latest` | Requested download version; pin for reproducible scans. |
 | autoInstall | boolean | `true` | Allow verified download when required. |
-| preferInstalled | boolean | `true` | Prefer an executable on PATH over the requested download version. |
+| preferInstalled | boolean | `true` | Prefer an executable on PATH; a pinned version must match its reported CLI version, otherwise use the managed cache/download. With `latest`, retain PATH precedence. |
 | target | String | `''` | Without target or command, build and scan bootJar or jar. |
 | command | List | `[]` | Native subcommand tokens. |
 | arguments | List | `[]` | Additional positional arguments. |
@@ -95,7 +95,7 @@ Native CLI properties accept native values and default to unset (null); omission
 | `vuln` | `--vuln` | unset |
 | `id` | `--id` (explain; requires Grype JSON on stdin) | unset |
 
-Reference: https://oss.anchore.com/docs/reference/grype/cli/ (documented 0.119.0; CI exercises 0.122.0). Future flags can be set through `option('futureGrypeOption', value)` or `-Pgrype.futureGrypeOption=value` without a plugin update. For repeated CLI properties pass a JSON array as the value. Native config/environment may be set through config, profile and environment (e.g. GRYPE_DB_AUTO_UPDATE); these are not aliases for CLI flags. Plugin-only provisioning properties are configured at the same level as native flags: `grypeVersion` (default `latest`), `autoInstall` (default `true`), and `preferInstalled` (default `true`). They are never forwarded to Grype. `version` remains the native boolean `--version` flag. Override provisioning with `-Pgrype.grypeVersion=0.122.0`, `-Pgrype.autoInstall=false`, or `-Pgrype.preferInstalled=false`. With `preferInstalled=true`, a binary in PATH takes precedence over the requested download version.
+Reference: https://oss.anchore.com/docs/reference/grype/cli/ (documented 0.119.0; CI exercises 0.122.0). Future flags can be set through `option('futureGrypeOption', value)` or `-Pgrype.futureGrypeOption=value` without a plugin update. For repeated CLI properties pass a JSON array as the value. Native config/environment may be set through config, profile and environment (e.g. GRYPE_DB_AUTO_UPDATE); these are not aliases for CLI flags. Plugin-only provisioning properties are configured at the same level as native flags: `grypeVersion` (default `latest`), `autoInstall` (default `true`), and `preferInstalled` (default `true`). They are never forwarded to Grype. `version` remains the native boolean `--version` flag. Override provisioning with `-Pgrype.grypeVersion=0.122.0`, `-Pgrype.autoInstall=false`, or `-Pgrype.preferInstalled=false`. With `preferInstalled=true` and a pinned version, a binary on PATH is accepted only when its reported version matches. A mismatch or unverifiable version falls back to the managed cache/download. For `latest`, PATH precedence remains unchanged.
 
 See [local test configuration](docs/LOCAL-TEST.md) for every scan setting and independent database command examples. The CI also checks the actual executable's help and command-specific parser acceptance for flag drift, with an invalid-flag negative control.
 

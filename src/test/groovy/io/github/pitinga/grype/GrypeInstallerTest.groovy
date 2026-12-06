@@ -13,6 +13,16 @@ class GrypeInstallerTest {
     }
 
     @Test
+    void pinnedVersionRequiresExactCliMatch() {
+        assertTrue(GrypeInstaller.versionMatches('v0.122.0', 'Version: 0.122.0\n'))
+        assertFalse(GrypeInstaller.versionMatches('0.122.0', 'Version: 0.121.0\n'))
+        assertFalse(GrypeInstaller.versionMatches('0.122.0', 'Version: 0.122.0-rc1\n'))
+        assertFalse(GrypeInstaller.versionMatches('0.122.0', 'invalid output'))
+        assertEquals('latest', GrypeInstaller.validateRequestedVersion('latest'))
+        assertThrows(RuntimeException) { GrypeInstaller.validateRequestedVersion('not-a-version') }
+    }
+
+    @Test
     void correctOfficialAssetNames() {
         assertEquals('grype_0.122.0_windows_amd64.zip', GrypeInstaller.archiveName('0.122.0', 'windows-amd64'))
         assertEquals('grype_0.122.0_linux_amd64.tar.gz', GrypeInstaller.archiveName('0.122.0', 'linux-amd64'))

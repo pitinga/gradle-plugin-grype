@@ -2,6 +2,8 @@
 
 ## 0.1.1
 
+- Verify pinned CLI versions before accepting executables from PATH; retain the existing preference for `latest`.
+
 - Stream release archives directly to a bounded staging file before SHA-256 verification.
 - Enforce the extraction process deadline without waiting for diagnostic output EOF.
 - Add regression tests for bounded streaming, truncation, process timeout and verbose output.

@@ -149,4 +149,40 @@ class GrypeInstallerTest {
             assertArrayEquals(bytes, java.nio.file.Files.readAllBytes(output.resolve('grype')))
         } finally { dir.toFile().deleteDir() }
     }
+
+    @Test
+    void pathSelectionAndPinnedMismatchUseVerifiedManagedCache() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('win'))
+        def dir = java.nio.file.Files.createTempDirectory('grype-path-test')
+        try {
+            def home = java.nio.file.Files.createDirectory(dir.resolve('home'))
+            def project = java.nio.file.Files.createDirectory(dir.resolve('project'))
+            def bin = java.nio.file.Files.createDirectory(dir.resolve('bin'))
+            def installed = bin.resolve('grype')
+            java.nio.file.Files.writeString(installed, '#!/bin/sh\nprintf "Version: 0.122.0\\n"\n')
+            assertTrue(installed.toFile().setExecutable(true))
+            def cached = home.resolve('grype/0.122.0').resolve(GrypeInstaller.platformId())
+            java.nio.file.Files.createDirectories(cached)
+            def managed = cached.resolve('grype')
+            java.nio.file.Files.writeString(managed, 'verified fixture')
+            String hash = java.security.MessageDigest.getInstance('SHA-256').digest('verified fixture'.getBytes('UTF-8')).encodeHex().toString()
+            java.nio.file.Files.writeString(cached.resolve('.verified'), hash)
+            def cfg = new GrypeInstallation(version: '0.122.0', autoInstall: false, preferInstalled: true)
+            def installer = new GrypeInstaller(home.toFile(), project.toFile(), org.gradle.api.logging.Logging.getLogger(GrypeInstaller), cfg)
+            assertEquals(installed.toFile(), installer.resolve(bin.toString()))
+            java.nio.file.Files.writeString(installed, '#!/bin/sh\nprintf "Version: 0.0.1\\n"\n')
+            assertEquals(managed.toFile(), installer.resolve(bin.toString()))
+            java.nio.file.Files.writeString(installed, '#!/bin/sh\nexit 1\n')
+            assertEquals(managed.toFile(), installer.resolve(bin.toString()))
+            cfg.version = 'latest'
+            assertEquals(installed.toFile(), installer.resolve(bin.toString()))
+            cfg.version = '0.122.0'
+            cfg.preferInstalled = false
+            assertEquals(managed.toFile(), installer.resolve(bin.toString()))
+            cfg.preferInstalled = true
+            assertTrue(installed.toFile().setExecutable(false))
+            assertNull(GrypeInstaller.onPath(bin.toString()))
+            assertEquals(managed.toFile(), installer.resolve(bin.toString()))
+        } finally { dir.toFile().deleteDir() }
+    }
 }

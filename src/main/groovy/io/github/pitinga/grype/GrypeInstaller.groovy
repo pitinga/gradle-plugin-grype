@@ -43,9 +43,14 @@ class GrypeInstaller {
     }
 
     File resolve() {
+        resolve(System.getenv('PATH') ?: '')
+    }
+
+    // Accept a search path for deterministic executable-selection tests.
+    File resolve(String searchPath) {
         String requested = validateRequestedVersion(config.version)
         if (config.preferInstalled) {
-            File existing = onPath()
+            File existing = onPath(searchPath)
             if (existing != null) {
                 if (requested == 'latest' || matchesInstalledVersion(existing, requested)) {
                     logger.lifecycle('Using Grype from PATH: ' + existing.absolutePath)
@@ -402,8 +407,7 @@ class GrypeInstaller {
         return version
     }
 
-    private static File onPath() {
-        String searchPath = System.getenv('PATH') ?: ''
+    static File onPath(String searchPath) {
         String name = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('win') ? 'grype.exe' : 'grype'
         for (String dir : searchPath.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
             if (!dir) continue

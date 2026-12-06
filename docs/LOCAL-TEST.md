@@ -1,6 +1,6 @@
 # Local test configuration
 
-Use a locally published 0.1.0 (gradle publishToMavenLocal in the plugin checkout; add mavenLocal() in consumer pluginManagement repositories), or includeBuild pointing at the checkout.
+Use a locally published 0.1.1 (gradle publishToMavenLocal in the plugin checkout; add mavenLocal() in consumer pluginManagement repositories), or includeBuild pointing at the checkout.
 
 ```groovy
 grype {

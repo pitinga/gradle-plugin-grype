@@ -185,4 +185,51 @@ class GrypeInstallerTest {
             assertEquals(managed.toFile(), installer.resolve(bin.toString()))
         } finally { dir.toFile().deleteDir() }
     }
+
+    @Test
+    void rejectsDuplicateOrConflictingOfficialChecksums() {
+        String asset = 'grype_fixture.tar.gz'
+        String first = ('a' * 64) + '  ' + asset + '\n'
+        assertEquals('a' * 64, GrypeInstaller.checksumFor(first, asset))
+        for (String hash : ['a' * 64, 'b' * 64]) {
+            def failure = assertThrows(RuntimeException) {
+                GrypeInstaller.checksumFor(first + hash + ' *' + asset + '\n', asset)
+            }
+            assertTrue(failure.message.contains('Duplicate official SHA-256'), failure.message)
+        }
+    }
+
+    @Test
+    void permissionDeniedSharedCacheFallsBackToVerifiedProjectCache() {
+        def files = java.nio.file.Files
+        def dir = files.createTempDirectory('grype-permission-test')
+        def shared = null
+        def original = null
+        try {
+            org.junit.jupiter.api.Assumptions.assumeTrue(files.getFileStore(dir).supportsFileAttributeView('posix'))
+            def home = files.createDirectory(dir.resolve('home'))
+            def project = files.createDirectory(dir.resolve('project'))
+            shared = files.createDirectory(home.resolve('grype'))
+            def managedDir = project.resolve('.gradle/grype/0.122.0').resolve(GrypeInstaller.platformId())
+            files.createDirectories(managedDir)
+            def managed = managedDir.resolve('grype')
+            files.writeString(managed, 'verified fixture')
+            String hash = java.security.MessageDigest.getInstance('SHA-256').digest('verified fixture'.getBytes('UTF-8')).encodeHex().toString()
+            files.writeString(managedDir.resolve('.verified'), hash)
+            original = files.getPosixFilePermissions(shared)
+            files.setPosixFilePermissions(shared, java.nio.file.attribute.PosixFilePermissions.fromString('r-x------'))
+            // Privileged users may bypass mode bits; do not perform a network download.
+            boolean denied = false
+            try { files.createFile(shared.resolve('probe')) }
+            catch (java.nio.file.AccessDeniedException ignored) { denied = true }
+            org.junit.jupiter.api.Assumptions.assumeTrue(denied, 'Shared-cache write must be denied by the OS')
+            def cfg = new GrypeInstallation(version: '0.122.0', autoInstall: true, preferInstalled: false)
+            def installer = new GrypeInstaller(home.toFile(), project.toFile(), org.gradle.api.logging.Logging.getLogger(GrypeInstaller), cfg)
+            assertEquals(managed.toFile(), installer.resolve(''))
+            assertFalse(files.exists(shared.resolve('.install.lock')))
+        } finally {
+            if (shared != null && original != null) files.setPosixFilePermissions(shared, original)
+            dir.toFile().deleteDir()
+        }
+    }
 }

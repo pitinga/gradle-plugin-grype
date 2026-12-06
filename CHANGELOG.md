@@ -2,6 +2,8 @@
 
 ## 0.1.1
 
+- Reject duplicate or conflicting official checksum entries and test the shared-cache permission fallback.
+
 - Bound Unix TAR executable extraction, reject duplicate or non-regular members, and remove partial output.
 - Validate release JAR implementation descriptors and tagged changelog entries; expand offline provenance tests.
 

@@ -347,13 +347,16 @@ class GrypeInstaller {
     }
 
     static String checksumFor(String contents, String asset) {
+        String hash = null
         for (String line : contents.readLines()) {
             def matcher = (line =~ /^([a-fA-F0-9]{64})\s+\*?(.+)$/)
             if (matcher.matches() && matcher.group(2).trim() == asset) {
-                return matcher.group(1).toLowerCase(Locale.ROOT)
+                if (hash != null) throw new GradleException('Duplicate official SHA-256 entries for ' + asset)
+                hash = matcher.group(1).toLowerCase(Locale.ROOT)
             }
         }
-        throw new GradleException('Official SHA-256 entry not found for ' + asset)
+        if (hash == null) throw new GradleException('Official SHA-256 entry not found for ' + asset)
+        return hash
     }
 
     private static String hexSha256(Path file) {

@@ -49,7 +49,16 @@ class ReleaseContractTests(unittest.TestCase):
     def test_bundle_and_tampering(self):
         self.bundle_fixture()
 
-    def bundle_fixture(self, descriptor="implementation-class=io.github.pitinga.trivy.TrivyPlugin", marker_group="io.github.pitinga", embedded_version=None, invalid=False):
+    def test_grype_bundle_and_descriptor(self):
+        self.meta = contract.metadata("gradle-plugin-grype", "io.github.pitinga.grype", "0.1.1", "a"*40, "123")
+        self.bundle_fixture(implementation="io.github.pitinga.grype.GrypePlugin")
+        self.bundle_fixture(implementation="io.github.pitinga.grype.GrypePlugin",
+                            descriptor="implementation-class=io.github.pitinga.trivy.TrivyPlugin", invalid=True)
+
+    def bundle_fixture(self, descriptor=None, marker_group="io.github.pitinga", embedded_version=None, invalid=False,
+                       implementation="io.github.pitinga.trivy.TrivyPlugin"):
+        if descriptor is None:
+            descriptor = "implementation-class=" + implementation
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             maven = root / "maven"
@@ -72,7 +81,7 @@ class ReleaseContractTests(unittest.TestCase):
                 else:
                     with zipfile.ZipFile(path, "w") as jar:
                         jar.writestr("META-INF/gradle-plugins/" + plugin + ".properties", descriptor)
-                        jar.writestr(plugin.replace(".", "/") + "/TrivyPlugin.class", b"fixture")
+                        jar.writestr(implementation.replace(".", "/") + ".class", b"fixture")
                         jar.writestr(plugin.replace(".", "/") + "/plugin.properties", "version=" + (embedded_version or version) + "\n")
             out = root / "out"
             if invalid:

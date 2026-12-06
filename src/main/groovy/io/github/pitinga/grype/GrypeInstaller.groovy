@@ -160,8 +160,67 @@ class GrypeInstaller {
         if (platform.startsWith('windows-')) {
             extractZipBinary(archive, destination, binaryName)
         } else {
-            runProcess(new ProcessBuilder('tar', '-xzf', archive.toString(), '-C', destination.toString(), binaryName),
-                120_000L, 'extracting Grype archive with tar', destination.parent)
+            extractTarBinary(archive, destination, binaryName)
+        }
+    }
+
+
+    // Inspect only the requested member and stream its bytes rather than letting tar
+    // create files. Both the listing and extraction have process deadlines.
+    static void extractTarBinary(Path archive, Path destination, String binaryName, long maxBytes = MAX_ARCHIVE_BYTES) {
+        def listingBuilder = new ProcessBuilder('tar', '-tvzf', archive.toString(), binaryName)
+        listingBuilder.environment().put('LC_ALL', 'C')
+        String listing = runProcess(listingBuilder, 120_000L, 'listing Grype archive', destination.parent)
+        def entries = listing.readLines().findAll { it.trim() }
+        if (entries.size() != 1 || !entries[0].startsWith('-') || !entries[0].endsWith(' ' + binaryName)) {
+            throw new GradleException('Expected exactly one regular Grype executable in TAR archive.')
+        }
+        Path output = destination.resolve(binaryName)
+        boolean created = false
+        Process process = null
+        Thread drain = null
+        def failure = new java.util.concurrent.atomic.AtomicReference<Exception>()
+        try {
+            // Never overwrite an existing destination, even if extraction fails.
+            def stream = Files.newOutputStream(output, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+            created = true
+            try {
+                process = new ProcessBuilder('tar', '-xOzf', archive.toString(), binaryName)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start()
+                Process child = process
+                drain = new Thread({
+                    try {
+                        child.inputStream.withCloseable { input -> copyBounded(input, stream, maxBytes) }
+                    } catch (Exception error) {
+                        failure.set(error)
+                        child.descendants().forEach { descendant -> descendant.destroyForcibly() }
+                        child.destroyForcibly()
+                    }
+                } as Runnable, 'grype-tar-output')
+                drain.daemon = true
+                drain.start()
+                if (!child.waitFor(120_000L, TimeUnit.MILLISECONDS)) {
+                    throw new GradleException('Timed out extracting Grype TAR archive.')
+                }
+                drain.join(2000L)
+                if (drain.isAlive()) throw new GradleException('Timed out reading Grype TAR executable.')
+                if (failure.get() != null) throw new GradleException('Unable to extract bounded Grype TAR executable.', failure.get())
+                if (child.exitValue() != 0 || Files.size(output) == 0L) {
+                    throw new GradleException('Invalid or empty Grype TAR executable.')
+                }
+            } finally {
+                if (process != null && process.isAlive()) {
+                    process.descendants().forEach { child -> child.destroyForcibly() }
+                    process.destroyForcibly()
+                }
+                stream.close()
+            }
+        } catch (Exception error) {
+            if (created) {
+                try { Files.deleteIfExists(output) } catch (Exception cleanup) { error.addSuppressed(cleanup) }
+            }
+            if (error instanceof InterruptedException) Thread.currentThread().interrupt()
+            throw error
         }
     }
 

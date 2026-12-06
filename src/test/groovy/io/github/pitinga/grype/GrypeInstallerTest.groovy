@@ -123,4 +123,30 @@ class GrypeInstallerTest {
         } finally { dir.toFile().deleteDir() }
     }
 
+
+    @Test
+    void tarExtractionBoundsExecutableAndRejectsDuplicateMembers() {
+        org.junit.jupiter.api.Assumptions.assumeFalse(System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('win'))
+        def dir = java.nio.file.Files.createTempDirectory('grype-tar-test')
+        try {
+            def archive = dir.resolve('release.tar.gz')
+            def duplicate = dir.resolve('duplicate.tar.gz')
+            def input = java.nio.file.Files.createDirectory(dir.resolve('input'))
+            def output = java.nio.file.Files.createDirectory(dir.resolve('output'))
+            byte[] bytes = [1, 2, 3, 4] as byte[]
+            java.nio.file.Files.write(input.resolve('grype'), bytes)
+            java.nio.file.Files.write(input.resolve('unrelated'), new byte[100])
+            assertEquals(0, new ProcessBuilder('tar', '-czf', archive.toString(), '-C', input.toString(), 'grype', 'unrelated').inheritIO().start().waitFor())
+            assertEquals(0, new ProcessBuilder('tar', '-czf', duplicate.toString(), '-C', input.toString(), 'grype', 'grype').inheritIO().start().waitFor())
+            assertThrows(RuntimeException) { GrypeInstaller.extractTarBinary(archive, output, 'grype', 3L) }
+            assertFalse(java.nio.file.Files.exists(output.resolve('grype')))
+            assertThrows(RuntimeException) { GrypeInstaller.extractTarBinary(duplicate, output, 'grype', 10L) }
+            assertFalse(java.nio.file.Files.exists(output.resolve('grype')))
+            GrypeInstaller.extractTarBinary(archive, output, 'grype', 4L)
+            assertArrayEquals(bytes, java.nio.file.Files.readAllBytes(output.resolve('grype')))
+            assertFalse(java.nio.file.Files.exists(output.resolve('unrelated')))
+            assertThrows(Exception) { GrypeInstaller.extractTarBinary(archive, output, 'grype', 4L) }
+            assertArrayEquals(bytes, java.nio.file.Files.readAllBytes(output.resolve('grype')))
+        } finally { dir.toFile().deleteDir() }
+    }
 }

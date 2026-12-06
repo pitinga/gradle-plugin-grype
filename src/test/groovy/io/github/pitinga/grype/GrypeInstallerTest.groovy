@@ -49,6 +49,32 @@ class GrypeInstallerTest {
         }
     }
     @Test
+    void zipExtractionBoundsExecutableAndLeavesUnrelatedFilesUntouched() {
+        def dir = java.nio.file.Files.createTempDirectory('grype-zip-test')
+        try {
+            def archive = dir.resolve('release.zip')
+            def output = java.nio.file.Files.createDirectory(dir.resolve('output'))
+            byte[] bytes = [1, 2, 3, 4] as byte[]
+            new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(archive)).withCloseable { zip ->
+                zip.putNextEntry(new java.util.zip.ZipEntry('unrelated.txt'))
+                zip.write(new byte[100])
+                zip.closeEntry()
+                zip.putNextEntry(new java.util.zip.ZipEntry('grype.exe'))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            assertThrows(RuntimeException) { GrypeInstaller.extractZipBinary(archive, output, 'grype.exe', 3L) }
+            assertFalse(java.nio.file.Files.exists(output.resolve('grype.exe')))
+            GrypeInstaller.extractZipBinary(archive, output, 'grype.exe', 4L)
+            assertArrayEquals(bytes, java.nio.file.Files.readAllBytes(output.resolve('grype.exe')))
+            assertFalse(java.nio.file.Files.exists(output.resolve('unrelated.txt')))
+            assertThrows(Exception) { GrypeInstaller.extractZipBinary(archive, output, 'grype.exe', 4L) }
+            assertArrayEquals(bytes, java.nio.file.Files.readAllBytes(output.resolve('grype.exe')))
+            assertThrows(RuntimeException) { GrypeInstaller.extractZipBinary(archive, output, 'missing.exe', 4L) }
+        } finally { dir.toFile().deleteDir() }
+    }
+
+    @Test
     void boundsDownloadStreamingAndRejectsTruncation() {
         byte[] bytes = [1, 2, 3, 4] as byte[]
         def output = new ByteArrayOutputStream()

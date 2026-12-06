@@ -20,7 +20,7 @@ import java.nio.file.StandardOpenOption
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
-import java.util.zip.ZipInputStream
+import java.util.zip.ZipFile
 
 /**
  * Downloads official Grype release artifacts, verifies SHA-256 and caches the executable.
@@ -158,25 +158,36 @@ class GrypeInstaller {
 
     private static void extractBinary(Path archive, Path destination, String binaryName, String platform) {
         if (platform.startsWith('windows-')) {
-            boolean found = false
-            ZipInputStream zin = new ZipInputStream(Files.newInputStream(archive))
-            try {
-                def entry
-                while ((entry = zin.nextEntry) != null) {
-                    if (!entry.directory && entry.name == binaryName) {
-                        Files.copy(zin, destination.resolve(binaryName), StandardCopyOption.REPLACE_EXISTING)
-                        found = true
-                        break
-                    }
-                    zin.closeEntry()
-                }
-            } finally {
-                zin.close()
-            }
-            if (!found) throw new GradleException('Grype executable not found in ZIP archive.')
+            extractZipBinary(archive, destination, binaryName)
         } else {
             runProcess(new ProcessBuilder('tar', '-xzf', archive.toString(), '-C', destination.toString(), binaryName),
                 120_000L, 'extracting Grype archive with tar', destination.parent)
+        }
+    }
+
+    // Read the central directory without decompressing unrelated ZIP entries.
+    // Limit the executable's declared and actual uncompressed size.
+    static void extractZipBinary(Path archive, Path destination, String binaryName, long maxBytes = MAX_ARCHIVE_BYTES) {
+        new ZipFile(archive.toFile()).withCloseable { zip ->
+            def matches = Collections.list(zip.entries()).findAll { it.name == binaryName && !it.directory }
+            if (matches.size() != 1) throw new GradleException('Expected exactly one Grype executable in ZIP archive.')
+            def entry = matches[0]
+            if (entry.size < 0 || entry.size > maxBytes) throw new GradleException('Grype executable exceeds allowed extracted size.')
+            Path output = destination.resolve(binaryName)
+            boolean created = false
+            try {
+                Files.newOutputStream(output, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).withCloseable { stream ->
+                    created = true
+                    zip.getInputStream(entry).withCloseable { input ->
+                        copyBounded(input, stream, maxBytes, entry.size)
+                    }
+                }
+            } catch (Exception failure) {
+                if (created) {
+                    try { Files.deleteIfExists(output) } catch (Exception cleanup) { failure.addSuppressed(cleanup) }
+                }
+                throw failure
+            }
         }
     }
 

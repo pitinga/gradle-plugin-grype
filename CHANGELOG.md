@@ -2,6 +2,8 @@
 
 ## 0.1.1
 
+- Bound Windows executable extraction using ZIP entry size and actual streamed bytes; preserve unrelated files and clean partial output.
+
 - Verify pinned CLI versions before accepting executables from PATH; retain the existing preference for `latest`.
 
 - Stream release archives directly to a bounded staging file before SHA-256 verification.

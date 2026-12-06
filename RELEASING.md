@@ -1,9 +1,11 @@
-# Release process
+# Release and publishing
 
-1. Confirm all matrix checks, isolated-projects and real CLI smoke tests pass.
-2. Change the plugin version from 0.1.0-SNAPSHOT to 0.1.0 (or next 0.X.Y) through a reviewed PR; update CHANGELOG and README.
-3. Dispatch Release Gradle Grype Plugin on main. It validates the build, creates an annotated tag and GitHub release.
-4. Configure repository/organization secrets GRADLE_PUBLISH_KEY and GRADLE_PUBLISH_SECRET for the Gradle Plugin Portal if required.
-5. Dispatch Publish Gradle Plugin Portal for the release tag with operation validate; then publish only after successful validation.
+The plugin version is defined only in build.gradle. Stable releases use the version from that file, an entry in CHANGELOG.md and an immutable annotated tag. Do not edit workflows for each version.
 
-No publication credentials are copied from another repository. No snapshot is published to the Portal.
+Gradle CI runs the existing compatibility matrix, Isolated Projects, real CLI smoke tests and documentation checks on pull requests, every push to main, and manual dispatch. Scanner-specific integration tests are also required where present. Only after all jobs succeed does CI build the Maven Local publication into an isolated directory, package the implementation JAR, sources, Javadoc, POM and plugin marker POM, and upload the bundle with SHA-256 and source/run metadata.
+
+GitHub Release is independent of the Gradle Plugin Portal. It runs automatically after successful Gradle CI on main, or manually with an approved CI run ID for the current main commit. The script verifies repository, branch, event, commit, complete CI result, stable version, package identity and checksum. It uses the CI artifact rather than rebuilding for the GitHub release. Existing standardized releases are validated against their original tag, successful CI and exact assets before being accepted. No tags or assets are overwritten. A newer main commit with the same version may retain an existing verified release only if the plugin sources and build definition are unchanged. A historical release without the new provenance metadata fails closed; do not fabricate metadata or replace it.
+
+The separate Publish Gradle Plugin Portal workflow requires an explicit stable GitHub release tag and defaults to validate. It checks the release and its artifact, checks out the verified source commit, validates the build and uses the Gradle publish plugin to rebuild from that source for the Portal. The Portal build is not claimed to be byte-identical to the GitHub bundle. Only an explicitly authorized manual publish operation may upload to the Portal. Existing GRADLE_PUBLISH_KEY and GRADLE_PUBLISH_SECRET are used solely by the Portal workflow; do not copy or change credentials. No snapshot is published.
+
+For a new version, update build.gradle and CHANGELOG.md in a reviewed PR. Review CI before merging; a merge that changes the stable version may automatically create a GitHub release. Do not merge for publication without authorization. Check the release and SHA-256 before approving external publication. Use python3 -m unittest discover -s tools -p 'test-release*.py' to test the offline release contract.

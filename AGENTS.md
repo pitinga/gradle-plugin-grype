@@ -2,6 +2,14 @@
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before making changes. Use US English for all repository-authored text, including user-facing runtime messages and tests. Preserve external output and intentional Unicode fixtures. Keep plugin IDs, property names, native flags, report schemas and semantics compatible. Update configuration documentation and its automated checks whenever a property or default changes. Do not bump versions for documentation-only or CI-only work. Run language, documentation and existing project tests; never bypass failures or publish without authorization.
 
+## Language and runtime version policy (mandatory)
+
+- Use the newest generally available Long-Term Support (LTS) release line and its latest supported stable patch for every programming language, runtime, compiler and relevant SDK in active development, build and CI. If the ecosystem has no formal LTS, use its newest stable release that the official maintainers recommend and actively support. Never default to preview, beta, RC, nightly or unsupported versions.
+- Before each development cycle, verify the current release and lifecycle against official sources and compare with the repository's pinned versions, CI and build manifests. Keep reproducible, explicit versions and lockfiles; do not substitute unpinned `latest` for a verified version. Report version drift and migrate through the approved development workflow, with compatibility and regression tests.
+- Distinguish the development/build toolchain from minimum supported consumer, platform, bytecode/API, upstream or benchmark-fixture compatibility. Preserve those contracts; where the latest LTS cannot be used, document the exact constraint, official evidence, approved temporary exception and migration plan. Existing pinned versions describe the current state, not a permanent exemption from this policy. Do not silently downgrade, change public contracts, or bypass review, CI or release gates.
+
+For Gradle/Groovy, validate the newest LTS JDK for development and CI against the wrapper and embedded Groovy compatibility matrix; preserve declared Java 17 consumer/bytecode compatibility unless a coordinated migration is approved.
+
 ## Official-source Agent Skills
 
 This repository is a Groovy Gradle plugin for Grype; its current build declares Java toolchain 17 and uses Gradle TestKit. Check actual build files and wrapper before applying advice. Automatically consult the relevant Gradle Skills for questions, implementation, troubleshooting and review. Do not require a manual @ mention.

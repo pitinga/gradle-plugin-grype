@@ -27,3 +27,7 @@ Example prompts:
 @gradle-skills Review wrapper and JDK compatibility and dependency security; preserve Java 17 compatibility as declared unless a migration is approved.
 @gradle-skills Plan an authorized Gradle wrapper upgrade with checksum verification, baseline, regression tests and rollback.
 ```
+
+## Repository documentation standard
+
+Read [AGENTS.md](AGENTS.md), [HANDOFF.md](HANDOFF.md) and [ROADMAP.md](ROADMAP.md) before starting. Keep durable instructions, verified current state (decisions, evidence, blockers and next action), and planned milestones/acceptance criteria separate; update affected files in the same cycle. Use `.agents/`, `.handoff/` and `.roadmap/` only for actual supplemental material indexed from the corresponding root file. Preserve canonical sources, history, IDs, privacy and existing references; migrate legacy material only after checking links, scripts and workflows. Do not create empty directories or duplicate the execution queue.
